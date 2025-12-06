@@ -1,6 +1,7 @@
 import time
 import math
 import numpy as np
+from matplotlib import pyplot as plt
 
 
 class GlobalClock:
@@ -37,27 +38,40 @@ class GlobalClock:
         self.running = False
 
 
+def current_visualization(current_values):
+
+    indices = np.arange(len(current_values))
+
+    plt.figure()
+    plt.plot(indices, current_values, marker='o', linestyle='-')
+    plt.xlabel("Timestep")
+    plt.ylabel("Current")
+    plt.title("Membrane Current")
+    plt.grid(True)
+    plt.show()
+
 # Example usage
 if __name__ == "__main__":
 
-    clock = GlobalClock(fps_cap=1)
+    clock = GlobalClock()
 
     # Sample Spike train
     spike_times = [3, 7, 12, 18]
-    T = 20
+    T = 50  # Assume 20 seconds for testing.
     spikes = np.zeros(T)
     for st in spike_times:
         spikes[st] = 1
 
-    st = 0
+    st = 0  # Time of spike
 
     threshold = 1000
-    tau = 50  # Assume ms, s, or unlocked CPU clock. It's the ratio that matters. Tweakable.
+    tau = 50  # Assume ms, s, or unlocked CPU clock. It's the ratio that matters. Tweakable. FOR DECAY.
 
     tau_r = 2.0  # alpha rise time
     tau_d = 10.0  # alpha decay time
 
-    current = 800
+    current = 800  # Initial membrane potential
+    current_values = []
     weight = 50.0
 
     for t in clock.start():
@@ -69,5 +83,8 @@ if __name__ == "__main__":
                     st = t
             except:
                 print("train ended")
+                clock.stop()
+                current_visualization(current_values)
 
             current += weight * (math.exp(-(t - st) / tau_d) - math.exp(-(t - st) / tau_r))
+            current_values.append(current)
