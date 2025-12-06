@@ -57,28 +57,32 @@ if __name__ == "__main__":
     clock = GlobalClock()
 
     # Sample Spike train
-    spike_times = [50]
+    spike_times = [50, 60, 62, 80, 250, 300]
     T = 500  # Assume 20 seconds for testing.
     spikes = np.zeros(T)
     for ts in spike_times:
         spikes[ts] = 1
 
-    ts = np.inf  # Time of spike
-
     threshold = 1000
 
-    tau = 20  # Assume ms, s, or unlocked CPU clock. It's the ratio that matters. Tweakable. FOR DECAY.
-    decay = math.exp(-1 / tau)  # The decay. Time passed = one timestep.
+    tau_decay = 20  # Assume ms, s, or unlocked CPU clock. It's the ratio that matters. Tweakable. FOR DECAY.
+    decay = math.exp(-1 / tau_decay)  # The decay. Time passed = one timestep.
 
+    alpha_decay = math.exp(-1 / 5)
 
-    tau_r = 2.0  # alpha rise time
-    tau_d = 10.0  # alpha decay time
+    x = 0.0  # fast trace (will track recent impulses)
+    y = 0.0
+
+    '''
+    tau_r = 10.0  # alpha rise time
+    tau_d = 50.0  # alpha decay time
 
     alpha_r = math.exp(-1 / tau_r)
     alpha_d = math.exp(-1 / tau_d)
 
     x_r = 0.0
     x_d = 0.0
+    '''
 
     current = 800.0  # Initial membrane potential
     current_values = []
@@ -87,19 +91,19 @@ if __name__ == "__main__":
     for t in clock.start():
         print(current)
 
-        if current > 0:
-            #current *= decay  # This is the LEAK (decay).
-            try:
-                if spikes[t] == 1:
-                    ts = t
-                    initial_current = current
-            except:
-                print("train ended")
-                clock.stop()
-                current_visualization(current_values)
+        x *= alpha_decay  # x(t+dt) = x(t) * alpha
+        y *= alpha_decay
 
-            #current = weight * (math.exp(-(t - st) / tau_d) - math.exp(-(t - st) / tau_r))
-            if t > ts:
-                current = initial_current + weight * (((t - ts) / 75) * math.exp(-(t - ts) / 75))
+        try:
+            if spikes[t] == 1:
+                x += weight
+        except:
+            print("train ended")
+            clock.stop()
+            current_visualization(current_values)
 
-            current_values.append(current)
+        y += (1 / 5) * x
+
+        current = current * decay + y
+
+        current_values.append(current)
