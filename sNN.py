@@ -57,8 +57,8 @@ if __name__ == "__main__":
     clock = GlobalClock()
 
     # Sample Spike train
-    spike_times = [50, 60, 62, 80, 250, 300]
-    T = 500  # Assume 20 seconds for testing.
+    spike_times = [2]
+    T = 50  # Assume 20 seconds for testing.
     spikes = np.zeros(T)
     for ts in spike_times:
         spikes[ts] = 1
@@ -68,12 +68,15 @@ if __name__ == "__main__":
     tau_decay = 20  # Assume ms, s, or unlocked CPU clock. It's the ratio that matters. Tweakable. FOR DECAY.
     decay = math.exp(-1 / tau_decay)  # The decay. Time passed = one timestep.
 
-    alpha_decay = math.exp(-1 / 5)
+    alpha_tau = 5
+    alpha_decay = math.exp(-1 / alpha_tau)  # The tau represents the PEAK. Changing it widens the alpha.
+    alpha_b = 1 - alpha_decay
 
     x = 0.0  # fast trace (will track recent impulses)
     y = 0.0
 
     '''
+    alpha_decay = (-1/tau) * (math.exp(1-(t-tau)))
     tau_r = 10.0  # alpha rise time
     tau_d = 50.0  # alpha decay time
 
@@ -86,13 +89,13 @@ if __name__ == "__main__":
 
     current = 800.0  # Initial membrane potential
     current_values = []
-    weight = 500.0
+    weight = 100
 
     for t in clock.start():
         print(current)
 
-        x *= alpha_decay  # x(t+dt) = x(t) * alpha
-        y *= alpha_decay
+        x *= alpha_decay  # Synaptic decay
+        #y *= alpha_decay
 
         try:
             if spikes[t] == 1:
@@ -102,8 +105,11 @@ if __name__ == "__main__":
             clock.stop()
             current_visualization(current_values)
 
-        y += (1 / 5) * x
+        #y += (1 / alpha_tau) * x  # Synaptic rise. Changing tau doesn't change the shape, only the current.
 
-        current = current * decay + y
+        y = y * alpha_decay + x * alpha_b
+
+        #current = current * decay + y
+        current = y
 
         current_values.append(current)
