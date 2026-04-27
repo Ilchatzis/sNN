@@ -57,13 +57,13 @@ if __name__ == "__main__":
     clock = GlobalClock()
 
     # Sample Spike train
-    spike_times = [2]
-    T = 50  # Assume 20 seconds for testing.
+    spike_times = [20]
+    T = 100  # Assume T timesteps for testing.
     spikes = np.zeros(T)
     for ts in spike_times:
         spikes[ts] = 1
 
-    threshold = 1000
+    # Alpha fixed variables.
 
     tau_decay = 20  # Assume ms, s, or unlocked CPU clock. It's the ratio that matters. Tweakable. FOR DECAY.
     decay = math.exp(-1 / tau_decay)  # The decay. Time passed = one timestep.
@@ -87,7 +87,8 @@ if __name__ == "__main__":
     x_d = 0.0
     '''
 
-    current = 800.0  # Initial membrane potential
+    threshold = 1000
+    current = 800.0  # Initial membrane potential (is this viable?)
     current_values = []
     weight = 100
 
