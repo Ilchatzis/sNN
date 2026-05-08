@@ -63,20 +63,13 @@ if __name__ == "__main__":
     for ts in spike_times:
         spikes[ts] = 1
 
-    # Alpha fixed variables.
-
-    '''
-    tau_decay = 20  # Assume ms, s, or unlocked CPU clock. It's the ratio that matters. Tweakable. FOR DECAY.
-    decay = math.exp(-1 / tau_decay)  # The decay. Time passed = one timestep.
-
-    alpha_tau = 5
-    alpha_decay = math.exp(-1 / alpha_tau)  # The tau represents the PEAK. Changing it widens the alpha.
-    alpha_b = 1 - alpha_decay
-    '''
+    # Decay factors
 
     rise_tau = 2
     decay_tau = 10
     membrane_tau = 20
+
+    # Alpha and membrane fixed variables.
 
     rise_decay = math.exp(-1 / rise_tau)
     decay_decay = math.exp(-1 / decay_tau)  # Synaptic decay
@@ -84,19 +77,18 @@ if __name__ == "__main__":
     alpha_b_y = 1 - decay_decay
     alpha_b_current = 1 - membrane_decay
 
-    x = 0.0  # Fast trace (tracks recent impulses)
+    x = 0.0  # Local synaptic activation (tracks recent impulses)
     y = 0.0  # PSP
 
-    threshold = 1000
+    threshold = 100
     current = 0  # Membrane current
     current_values = []
-    weight = 100
+    weight = 1000
 
     for t in clock.start():
-        print(current)
+        #print(current)
 
-        x *= rise_decay  # Synaptic decay
-        #y *= alpha_decay
+        x *= rise_decay
 
         try:
             if spikes[t] == 1:
@@ -109,5 +101,9 @@ if __name__ == "__main__":
         y = y * decay_decay + x * alpha_b_y
 
         current = current * membrane_decay + y * alpha_b_current
+
+        if current > threshold:
+            print("SPIKE")
+            current = 0  # ONLY the membrane current
 
         current_values.append(current)
