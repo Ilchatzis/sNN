@@ -57,7 +57,7 @@ if __name__ == "__main__":
     clock = GlobalClock()
 
     # Sample Spike train
-    spike_times = [20]
+    spike_times = [20, 30, 50]
     T = 100  # Assume T timesteps for testing.
     spikes = np.zeros(T)
     for ts in spike_times:
@@ -65,37 +65,37 @@ if __name__ == "__main__":
 
     # Alpha fixed variables.
 
+    '''
     tau_decay = 20  # Assume ms, s, or unlocked CPU clock. It's the ratio that matters. Tweakable. FOR DECAY.
     decay = math.exp(-1 / tau_decay)  # The decay. Time passed = one timestep.
 
     alpha_tau = 5
     alpha_decay = math.exp(-1 / alpha_tau)  # The tau represents the PEAK. Changing it widens the alpha.
     alpha_b = 1 - alpha_decay
-
-    x = 0.0  # fast trace (will track recent impulses)
-    y = 0.0
-
     '''
-    alpha_decay = (-1/tau) * (math.exp(1-(t-tau)))
-    tau_r = 10.0  # alpha rise time
-    tau_d = 50.0  # alpha decay time
 
-    alpha_r = math.exp(-1 / tau_r)
-    alpha_d = math.exp(-1 / tau_d)
+    rise_tau = 2
+    decay_tau = 10
+    membrane_tau = 20
 
-    x_r = 0.0
-    x_d = 0.0
-    '''
+    rise_decay = math.exp(-1 / rise_tau)
+    decay_decay = math.exp(-1 / decay_tau)  # Synaptic decay
+    membrane_decay = math.exp(-1 / membrane_tau)  # Leak
+    alpha_b_y = 1 - decay_decay
+    alpha_b_current = 1 - membrane_decay
+
+    x = 0.0  # Fast trace (tracks recent impulses)
+    y = 0.0  # PSP
 
     threshold = 1000
-    current = 800.0  # Initial membrane potential (is this viable?)
+    current = 0  # Membrane current
     current_values = []
     weight = 100
 
     for t in clock.start():
         print(current)
 
-        x *= alpha_decay  # Synaptic decay
+        x *= rise_decay  # Synaptic decay
         #y *= alpha_decay
 
         try:
@@ -106,11 +106,8 @@ if __name__ == "__main__":
             clock.stop()
             current_visualization(current_values)
 
-        #y += (1 / alpha_tau) * x  # Synaptic rise. Changing tau doesn't change the shape, only the current.
+        y = y * decay_decay + x * alpha_b_y
 
-        y = y * alpha_decay + x * alpha_b
-
-        #current = current * decay + y
-        current = y
+        current = current * membrane_decay + y * alpha_b_current
 
         current_values.append(current)
