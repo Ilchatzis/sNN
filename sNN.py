@@ -38,15 +38,15 @@ class GlobalClock:
         self.running = False
 
 
-def current_visualization(current_values):
+def value_visualization(current_values):
 
     indices = np.arange(len(current_values))
 
     plt.figure()
     plt.plot(indices, current_values, marker='o', linestyle='-')
     plt.xlabel("Timestep")
-    plt.ylabel("Current")
-    plt.title("Membrane Current")
+    plt.ylabel("Value")
+    plt.title("Visualization")
     plt.grid(True)
     plt.show()
 
@@ -57,7 +57,7 @@ if __name__ == "__main__":
     clock = GlobalClock()
 
     # Sample Spike train
-    spike_times = [20, 30, 50]
+    spike_times = [20, 21, 22, 23, 24, 30, 50]
     T = 100  # Assume T timesteps for testing.
     spikes = np.zeros(T)
     for ts in spike_times:
@@ -68,6 +68,7 @@ if __name__ == "__main__":
     rise_tau = 2
     decay_tau = 10
     membrane_tau = 20
+    threshold_tau = 20
 
     # Alpha and membrane fixed variables.
 
@@ -80,13 +81,19 @@ if __name__ == "__main__":
     x = 0.0  # Local synaptic activation (tracks recent impulses)
     y = 0.0  # PSP
 
-    threshold = 100
+    # Threshold dynamics
+
+    threshold_rest = 1  # Baseline threshold
+    threshold = threshold_rest  # Initial threshold
+    threshold_decay = math.exp(-1 / threshold_tau)
+    threshold_jump = threshold_rest * 0.1
+
     current = 0  # Membrane current
     current_values = []
-    weight = 1000
+    threshold_values = []
+    weight = 10
 
     for t in clock.start():
-        #print(current)
 
         x *= rise_decay
 
@@ -96,14 +103,19 @@ if __name__ == "__main__":
         except:
             print("train ended")
             clock.stop()
-            current_visualization(current_values)
+            value_visualization(current_values)
+            value_visualization(threshold_values)
 
         y = y * decay_decay + x * alpha_b_y
 
         current = current * membrane_decay + y * alpha_b_current
 
+        threshold = threshold_rest + (threshold - threshold_rest) * threshold_decay
+
         if current > threshold:
-            print("SPIKE")
+            print(f"SPIKE, {t}, {current}, {threshold}")
             current = 0  # ONLY the membrane current
+            threshold += threshold_jump
 
         current_values.append(current)
+        threshold_values.append(threshold)
