@@ -30,9 +30,9 @@ class GlobalClock:
 
             self.current_time += self.timestep  # Advance time by one step
 
-            yield self.current_time
+            print(self.current_time)
 
-            #print(f"t = {self.current_time} step")  # For testing: show current time step
+            yield self.current_time
 
     def stop(self):
         self.running = False
@@ -54,7 +54,7 @@ def value_visualization(current_values):
 # Example usage
 if __name__ == "__main__":
 
-    clock = GlobalClock()
+    clock = GlobalClock()  # The way the clock and decays are designed, the arbitrary simulated time unit is ms.
 
     # Sample Spike train
     spike_times = [20, 21, 22, 23, 24, 30, 50]
@@ -89,11 +89,13 @@ if __name__ == "__main__":
     threshold_jump = threshold_rest * 0.1
 
     current = 0  # Membrane current
+    hard_refractory = 0  # It will be 2ms (simulated)
     current_values = []
     threshold_values = []
     weight = 10
 
     for t in clock.start():
+        print(t)
 
         x *= rise_decay
 
@@ -112,10 +114,14 @@ if __name__ == "__main__":
 
         threshold = threshold_rest + (threshold - threshold_rest) * threshold_decay
 
-        if current > threshold:
-            print(f"SPIKE, {t}, {current}, {threshold}")
-            current = 0  # ONLY the membrane current
-            threshold += threshold_jump
+        if hard_refractory != 0:
+            hard_refractory -= 1
+        else:
+            if current > threshold:
+                print(f"SPIKE, {t}, {current}, {threshold}")
+                current = 0  # ONLY the membrane current
+                hard_refractory = 2  # ms refractory period
+                threshold += threshold_jump
 
         current_values.append(current)
         threshold_values.append(threshold)
