@@ -6,12 +6,12 @@ from matplotlib import pyplot as plt
 
 class GlobalClock:
 
-    def __init__(self, fps_cap=None):
+    def __init__(self, dtps_cap=None):
         self.timestep = 1
         self.start_time = None
         self.current_time = 0
         self.running = False
-        self.fps_cap = fps_cap
+        self.dtps_cap = dtps_cap  # Timesteps per second. 1000 for Reality Coherence (assuming no CPU throttling).
 
     def start(self):
 
@@ -20,8 +20,8 @@ class GlobalClock:
 
         while self.running:
 
-            if self.fps_cap is not None:
-                target = self.start_time + (self.current_time / self.fps_cap)
+            if self.dtps_cap is not None:
+                target = self.start_time + (self.current_time / self.dtps_cap)
                 now = time.perf_counter()
                 sleep_time = target - now
 
@@ -29,8 +29,6 @@ class GlobalClock:
                     time.sleep(sleep_time)
 
             self.current_time += self.timestep  # Advance time by one step
-
-            print(self.current_time)
 
             yield self.current_time
 
@@ -95,7 +93,6 @@ if __name__ == "__main__":
     weight = 10
 
     for t in clock.start():
-        print(t)
 
         x *= rise_decay
 
