@@ -36,6 +36,74 @@ class GlobalClock:
         self.running = False
 
 
+class LIFNeuron:
+
+    def __init__(self, fast_tau=2, slow_tau=10, membrane_tau=20, threshold_tau=20,
+                 threshold_rest=1, threshold_jump_factor=0.1, resting_current=0, hard_refractory_value=2, weight=10):
+
+        # Decay factors
+
+        self.fast_tau = fast_tau
+        self.slow_tau = slow_tau
+        self.membrane_tau = membrane_tau
+        self.threshold_tau = threshold_tau
+
+        # Alpha and membrane fixed variables.
+
+        self.fast_decay = math.exp(-1 / self.fast_tau)
+        self.slow_decay = math.exp(-1 / self.slow_tau)  # Synaptic decay
+        self.membrane_decay = math.exp(-1 / self.membrane_tau)  # Leak
+        self.alpha_b_y = 1 - self.slow_decay
+        self.alpha_b_current = 1 - self.membrane_decay
+
+        self.x = 0.0  # Local synaptic activation (tracks recent impulses)
+        self.y = 0.0  # PSP
+
+        # Threshold dynamics
+
+        self.threshold_rest = threshold_rest  # Baseline threshold
+        self.threshold = self.threshold_rest  # Initial threshold
+        self.threshold_decay = math.exp(-1 / self.threshold_tau)
+        self.threshold_jump_factor = threshold_jump_factor
+        self.threshold_jump = self.threshold_rest * self.threshold_jump_factor
+
+        self.resting_current = resting_current
+        self.current = self.resting_current  # Membrane current
+        self.hard_refractory_counter = 0  # It will be 2ms (simulated, UNIVERSAL hard-coded)
+        self.hard_refractory_value = hard_refractory_value
+        self.weight = weight
+
+    def step(self, input_spike: bool):
+
+        self.x *= self.fast_decay
+
+        if input_spike:
+            self.x += self.weight
+
+        self.y = self.y * self.slow_decay + self.x * self.alpha_b_y
+
+        self.current = self.current * self.membrane_decay + self.y * self.alpha_b_current
+
+        self.threshold = self.threshold_rest + (self.threshold - self.threshold_rest) * self.threshold_decay
+
+        if self.hard_refractory_counter != 0:
+            self.hard_refractory_counter -= 1
+        else:
+            if self.current >= self.threshold:
+                return self.fire()
+
+        return 0
+
+    def fire(self):
+
+        print(f"SPIKE, {self.current}, {self.threshold}")
+        self.current = self.resting_current  # ONLY the membrane current
+        self.hard_refractory_counter = self.hard_refractory_value  # ms refractory period
+        self.threshold += self.threshold_jump
+
+        return 1
+
+
 def value_visualization(current_values):
 
     indices = np.arange(len(current_values))
@@ -61,64 +129,21 @@ if __name__ == "__main__":
     for ts in spike_times:
         spikes[ts] = 1
 
-    # Decay factors
-
-    rise_tau = 2
-    decay_tau = 10
-    membrane_tau = 20
-    threshold_tau = 20
-
-    # Alpha and membrane fixed variables.
-
-    rise_decay = math.exp(-1 / rise_tau)
-    decay_decay = math.exp(-1 / decay_tau)  # Synaptic decay
-    membrane_decay = math.exp(-1 / membrane_tau)  # Leak
-    alpha_b_y = 1 - decay_decay
-    alpha_b_current = 1 - membrane_decay
-
-    x = 0.0  # Local synaptic activation (tracks recent impulses)
-    y = 0.0  # PSP
-
-    # Threshold dynamics
-
-    threshold_rest = 1  # Baseline threshold
-    threshold = threshold_rest  # Initial threshold
-    threshold_decay = math.exp(-1 / threshold_tau)
-    threshold_jump = threshold_rest * 0.1
-
-    current = 0  # Membrane current
-    hard_refractory = 0  # It will be 2ms (simulated)
     current_values = []
     threshold_values = []
-    weight = 10
+
+    neuron = LIFNeuron()
 
     for t in clock.start():
-
-        x *= rise_decay
-
         try:
-            if spikes[t] == 1:
-                x += weight
+            if neuron.step(spikes[t]) == 1:
+                print(t)
+            current_values.append(neuron.current)
+            threshold_values.append(neuron.threshold)
+
         except:
-            print("train ended")
-            clock.stop()
             value_visualization(current_values)
             value_visualization(threshold_values)
+            clock.stop()
 
-        y = y * decay_decay + x * alpha_b_y
 
-        current = current * membrane_decay + y * alpha_b_current
-
-        threshold = threshold_rest + (threshold - threshold_rest) * threshold_decay
-
-        if hard_refractory != 0:
-            hard_refractory -= 1
-        else:
-            if current > threshold:
-                print(f"SPIKE, {t}, {current}, {threshold}")
-                current = 0  # ONLY the membrane current
-                hard_refractory = 2  # ms refractory period
-                threshold += threshold_jump
-
-        current_values.append(current)
-        threshold_values.append(threshold)
