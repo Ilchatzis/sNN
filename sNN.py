@@ -38,26 +38,18 @@ class GlobalClock:
 
 class LIFNeuron:
 
-    def __init__(self, fast_tau=2, slow_tau=10, membrane_tau=20, threshold_tau=20,
+    def __init__(self, membrane_tau=20, threshold_tau=20,
                  threshold_rest=1, threshold_jump_factor=0.1, resting_current=0, hard_refractory_value=2):
 
         # Decay factors
 
-        self.fast_tau = fast_tau
-        self.slow_tau = slow_tau
         self.membrane_tau = membrane_tau
         self.threshold_tau = threshold_tau
 
-        # Alpha and membrane fixed variables.
+        # Membrane fixed variables.
 
-        self.fast_decay = math.exp(-1 / self.fast_tau)
-        self.slow_decay = math.exp(-1 / self.slow_tau)  # Synaptic decay
         self.membrane_decay = math.exp(-1 / self.membrane_tau)  # Leak
-        self.alpha_b_y = 1 - self.slow_decay
         self.alpha_b_current = 1 - self.membrane_decay
-
-        self.x = 0.0  # Local synaptic activation (tracks recent impulses)
-        self.y = 0.0  # PSP
 
         # Threshold dynamics
 
@@ -72,15 +64,9 @@ class LIFNeuron:
         self.hard_refractory_counter = 0  # It will be 2ms (simulated, UNIVERSAL hard-coded)
         self.hard_refractory_value = hard_refractory_value
 
-    def step(self, input_spike):
+    def step(self, y):
 
-        self.x *= self.fast_decay
-
-        self.x += input_spike  # Since the spikes are discrete, the input is the weight.
-
-        self.y = self.y * self.slow_decay + self.x * self.alpha_b_y
-
-        self.current = self.current * self.membrane_decay + self.y * self.alpha_b_current
+        self.current = self.current * self.membrane_decay + y * self.alpha_b_current
 
         self.threshold = self.threshold_rest + (self.threshold - self.threshold_rest) * self.threshold_decay
 
@@ -104,11 +90,33 @@ class LIFNeuron:
 
 class Synapse:
 
-    def __init__(self):
-        self.weight = 10
+    def __init__(self, fast_tau=2, slow_tau=10, weight=1):
 
-    def transmit(self, spike):
-        return spike * self.weight
+        self.weight = weight
+
+        # Decay factors
+
+        self.fast_tau = fast_tau
+        self.slow_tau = slow_tau
+
+        # Alpha fixed variables.
+
+        self.fast_decay = math.exp(-1 / self.fast_tau)
+        self.slow_decay = math.exp(-1 / self.slow_tau)  # Synaptic decay
+        self.alpha_b_y = 1 - self.slow_decay
+
+        self.x = 0.0  # Local synaptic activation (tracks recent impulses)
+        self.y = 0.0  # PSP
+
+    def step(self, input_spike):
+
+        self.x *= self.fast_decay
+
+        self.x += input_spike * self.weight  # Since the spikes are discrete (binary), the input is the weight.
+
+        self.y = self.y * self.slow_decay + self.x * self.alpha_b_y
+
+        return self.y  # We return the PSP to the neuron for integration.
 
 
 def value_visualization(current_values):
@@ -141,14 +149,14 @@ if __name__ == "__main__":
     threshold_values_1 = []
     threshold_values_2 = []
 
-    synapse1 = Synapse()
+    synapse1 = Synapse(weight=10)
     neuron1 = LIFNeuron()
-    synapse2 = Synapse()
+    synapse2 = Synapse(weight=10)
     neuron2 = LIFNeuron()
 
     for t in clock.start():
         try:
-            neuron2.step(synapse2.transmit(neuron1.step(synapse1.transmit(spikes[t]))))
+            neuron2.step(synapse2.step(neuron1.step(synapse1.step(spikes[t]))))
 
             current_values_1.append(neuron1.current)
             threshold_values_1.append(neuron1.threshold)
