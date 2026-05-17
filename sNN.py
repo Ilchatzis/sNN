@@ -39,7 +39,7 @@ class GlobalClock:
 class LIFNeuron:
 
     def __init__(self, fast_tau=2, slow_tau=10, membrane_tau=20, threshold_tau=20,
-                 threshold_rest=1, threshold_jump_factor=0.1, resting_current=0, hard_refractory_value=2, weight=10):
+                 threshold_rest=1, threshold_jump_factor=0.1, resting_current=0, hard_refractory_value=2):
 
         # Decay factors
 
@@ -71,14 +71,12 @@ class LIFNeuron:
         self.current = self.resting_current  # Membrane current
         self.hard_refractory_counter = 0  # It will be 2ms (simulated, UNIVERSAL hard-coded)
         self.hard_refractory_value = hard_refractory_value
-        self.weight = weight
 
-    def step(self, input_spike: bool):
+    def step(self, input_spike):
 
         self.x *= self.fast_decay
 
-        if input_spike:
-            self.x += self.weight
+        self.x += input_spike  # Since the spikes are discrete, the input is the weight.
 
         self.y = self.y * self.slow_decay + self.x * self.alpha_b_y
 
@@ -96,12 +94,21 @@ class LIFNeuron:
 
     def fire(self):
 
-        print(f"SPIKE, {self.current}, {self.threshold}")
+        #print(f"SPIKE, {self.weight} {self.current}, {self.threshold}")
         self.current = self.resting_current  # ONLY the membrane current
         self.hard_refractory_counter = self.hard_refractory_value  # ms refractory period
         self.threshold += self.threshold_jump
 
         return 1
+
+
+class Synapse:
+
+    def __init__(self):
+        self.weight = 10
+
+    def transmit(self, spike):
+        return spike * self.weight
 
 
 def value_visualization(current_values):
@@ -129,21 +136,30 @@ if __name__ == "__main__":
     for ts in spike_times:
         spikes[ts] = 1
 
-    current_values = []
-    threshold_values = []
+    current_values_1 = []
+    current_values_2 = []
+    threshold_values_1 = []
+    threshold_values_2 = []
 
-    neuron = LIFNeuron()
+    synapse1 = Synapse()
+    neuron1 = LIFNeuron()
+    synapse2 = Synapse()
+    neuron2 = LIFNeuron()
 
     for t in clock.start():
         try:
-            if neuron.step(spikes[t]) == 1:
-                print(t)
-            current_values.append(neuron.current)
-            threshold_values.append(neuron.threshold)
+            neuron2.step(synapse2.transmit(neuron1.step(synapse1.transmit(spikes[t]))))
+
+            current_values_1.append(neuron1.current)
+            threshold_values_1.append(neuron1.threshold)
+            current_values_2.append(neuron2.current)
+            threshold_values_2.append(neuron2.threshold)
 
         except:
-            value_visualization(current_values)
-            value_visualization(threshold_values)
+            value_visualization(current_values_1)
+            value_visualization(threshold_values_1)
+            value_visualization(current_values_2)
+            value_visualization(threshold_values_2)
             clock.stop()
 
 
