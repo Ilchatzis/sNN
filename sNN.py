@@ -39,7 +39,7 @@ class GlobalClock:
 class LIFNeuron:
 
     def __init__(self, membrane_tau=20, threshold_tau=20,
-                 threshold_rest=1, threshold_jump_factor=0.1, resting_current=0, hard_refractory_value=2):
+                 threshold_rest=1, threshold_jump_factor=0.1, reset_current=0, hard_refractory_value=2):
 
         # Decay factors
 
@@ -59,8 +59,8 @@ class LIFNeuron:
         self.threshold_jump_factor = threshold_jump_factor
         self.threshold_jump = self.threshold_rest * self.threshold_jump_factor
 
-        self.resting_current = resting_current
-        self.current = self.resting_current  # Membrane current
+        self.reset_current = reset_current
+        self.current = 0  # Membrane current
         self.hard_refractory_counter = 0  # It will be 2ms (simulated, UNIVERSAL hard-coded)
         self.hard_refractory_value = hard_refractory_value
 
@@ -81,7 +81,7 @@ class LIFNeuron:
     def fire(self):
 
         #print(f"SPIKE, {self.weight} {self.current}, {self.threshold}")
-        self.current = self.resting_current  # ONLY the membrane current
+        self.current = self.reset_current  # ONLY the membrane current
         self.hard_refractory_counter = self.hard_refractory_value  # ms refractory period
         self.threshold += self.threshold_jump
 
