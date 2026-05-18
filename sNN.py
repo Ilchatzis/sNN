@@ -80,7 +80,7 @@ class LIFNeuron:
 
     def fire(self):
 
-        #print(f"SPIKE, {self.weight} {self.current}, {self.threshold}")
+        #print(f"SPIKE, {self.current}, {self.threshold}")
         self.current = self.reset_current  # ONLY the membrane current
         self.hard_refractory_counter = self.hard_refractory_value  # ms refractory period
         self.threshold += self.threshold_jump
@@ -90,9 +90,16 @@ class LIFNeuron:
 
 class Synapse:
 
-    def __init__(self, fast_tau=2, slow_tau=10, weight=1):
+    def __init__(self, fast_tau=2, slow_tau=10, weight=1, synaptic_delay=0):
 
         self.weight = weight
+
+        # Buffer (synaptic delay)
+
+        self.synaptic_delay = synaptic_delay
+        self.buffer_size = self.synaptic_delay + 1
+        self.buffer = [0] * self.buffer_size
+        self.buffer_index = 0
 
         # Decay factors
 
@@ -116,7 +123,14 @@ class Synapse:
 
         self.y = self.y * self.slow_decay + self.x * self.alpha_b_y
 
-        return self.y  # We return the PSP to the neuron for integration.
+        self.buffer[(self.buffer_index + self.synaptic_delay) % self.buffer_size] += self.y
+
+        output = self.buffer[self.buffer_index]
+        self.buffer[self.buffer_index] = 0
+
+        self.buffer_index = (self.buffer_index + 1) % self.buffer_size
+
+        return output  # We return the PSP to the neuron for integration.
 
 
 def value_visualization(current_values):
