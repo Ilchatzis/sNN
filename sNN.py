@@ -133,6 +133,48 @@ class Synapse:
         return output  # We return the PSP to the neuron for integration.
 
 
+class Network:
+
+    def __init__(self):
+
+        self.layers_list = []
+
+        self.neurons = []
+        self.synapses = []
+
+        self.connections = []
+
+        self.output = None
+
+    def add_synapse(self):
+        self.synapses.append(Synapse(weight=10))
+
+    def add_neuron(self):
+        self.neurons.append(LIFNeuron())
+
+    def connect(self, pre_neuron, synapse, post_neuron):
+        self.connections.append([pre_neuron, synapse, post_neuron])
+
+    def step(self, binary_input):
+
+        neuron_outputs = {}
+
+        for connection in self.connections:
+
+            if connection[0] is None:
+                self.output = connection[2].step(connection[1].step(binary_input))
+
+            else:
+                self.output = connection[2].step(connection[1].step(neuron_outputs[connection[0]]))
+
+            neuron_outputs[connection[2]] = self.output
+
+        return self.output  # The output of the step is the output of the network.
+
+    def fc_populate(self, layers_list):
+        self.layers_list = layers_list
+
+
 def value_visualization(current_values):
 
     indices = np.arange(len(current_values))
@@ -168,20 +210,40 @@ if __name__ == "__main__":
     synapse2 = Synapse(weight=10)
     neuron2 = LIFNeuron()
 
+    network = Network()
+    network.connect(None, synapse1, neuron1)
+    network.connect(neuron1, synapse2, neuron2)
+
+    current1 = 0
+    current2 = 0
+
     for t in clock.start():
         try:
+            output = network.step(spikes[t])
+
+            current_values_1.append(neuron1.current)
+            current_values_2.append(neuron2.current)
+
+            if output:
+                print(t)
+
+              # The network must receive the input each timestep.
+              # The network must receive the input each timestep.
+
+            '''
             neuron2.step(synapse2.step(neuron1.step(synapse1.step(spikes[t]))))
 
             current_values_1.append(neuron1.current)
             threshold_values_1.append(neuron1.threshold)
             current_values_2.append(neuron2.current)
             threshold_values_2.append(neuron2.threshold)
+            '''
 
         except:
             value_visualization(current_values_1)
-            value_visualization(threshold_values_1)
+            #value_visualization(threshold_values_1)
             value_visualization(current_values_2)
-            value_visualization(threshold_values_2)
+            #value_visualization(threshold_values_2)
             clock.stop()
 
 
