@@ -139,35 +139,72 @@ class Network:
 
         self.layers_list = []
 
-        self.neurons = []
-        self.synapses = []
+        self.neurons = {}
+        self.synapses = {}
 
         self.connections = []
 
         self.output = None
 
-    def add_synapse(self):
-        self.synapses.append(Synapse(weight=10))
+        self.neuron_states = {}
 
-    def add_neuron(self):
-        self.neurons.append(LIFNeuron())
+    def add_neuron(self, neuron):
 
-    def connect(self, pre_neuron, synapse, post_neuron):
-        self.connections.append([pre_neuron, synapse, post_neuron])
+        neuron_id = len(self.neurons)
+
+        self.neurons[neuron_id] = neuron
+
+        self.neuron_states = {neuron_id: 0 for neuron_id in self.neurons}
+
+        return neuron_id
+
+    def connect(self, pre_neuron_id, synapse, post_neuron_id):
+
+        self.connections.append([pre_neuron_id, synapse, post_neuron_id])
+
+    def get_currents(self):
+        return [neuron.current for neuron in self.neurons.values()]
+
+    def get_thresholds(self):
+        return [neuron.threshold for neuron in self.neurons.values()]
 
     def step(self, binary_input):
 
+        #  Initialize accumulated neuron inputs
+
+        neuron_inputs = {neuron_id: 0.0 for neuron_id in self.neurons}
         neuron_outputs = {}
 
-        for connection in self.connections:
+        pre_neurons_id = []
+        last_neuron_id = None
 
-            if connection[0] is None:
-                self.output = connection[2].step(connection[1].step(binary_input))
+        #  Compute all synaptic currents
 
+        for pre_id, synapse, post_id in self.connections:
+
+            pre_neurons_id.append(pre_id)
+
+            if pre_id is None:
+                pre_spike = binary_input
             else:
-                self.output = connection[2].step(connection[1].step(neuron_outputs[connection[0]]))
+                pre_spike = self.neuron_states[pre_id]
 
-            neuron_outputs[connection[2]] = self.output
+            neuron_inputs[post_id] += synapse.step(pre_spike)  # Accumulate neuron-specific inputs.
+
+            if post_id not in pre_neurons_id:
+                last_neuron_id = post_id  # Find last neuron
+
+        #  Update all neurons simultaneously
+
+        for neuron_id, neuron in self.neurons.items():
+
+            spike = neuron.step(neuron_inputs[neuron_id])
+            neuron_outputs[neuron_id] = spike
+
+            if neuron_id == last_neuron_id:
+                self.output = spike
+
+        self.neuron_states = neuron_outputs
 
         return self.output  # The output of the step is the output of the network.
 
@@ -175,12 +212,12 @@ class Network:
         self.layers_list = layers_list
 
 
-def value_visualization(current_values):
+def value_visualization(values):
 
-    indices = np.arange(len(current_values))
+    indices = np.arange(len(values))
 
     plt.figure()
-    plt.plot(indices, current_values, marker='o', linestyle='-')
+    plt.plot(indices, values, marker='o', linestyle='-')
     plt.xlabel("Timestep")
     plt.ylabel("Value")
     plt.title("Visualization")
@@ -200,50 +237,75 @@ if __name__ == "__main__":
     for ts in spike_times:
         spikes[ts] = 1
 
-    current_values_1 = []
-    current_values_2 = []
-    threshold_values_1 = []
-    threshold_values_2 = []
+    current_values = []
+    threshold_values = []
 
+    '''
+    
     synapse1 = Synapse(weight=10)
     neuron1 = LIFNeuron()
     synapse2 = Synapse(weight=10)
     neuron2 = LIFNeuron()
+    synapse3 = Synapse(weight=10)
+    neuron3 = LIFNeuron()
+
+    current_values_1 = []
+    current_values_2 = []
+    current_values_3 = []
+    
+    '''
 
     network = Network()
-    network.connect(None, synapse1, neuron1)
-    network.connect(neuron1, synapse2, neuron2)
 
-    current1 = 0
-    current2 = 0
+    neuron1_id = network.add_neuron(LIFNeuron())
+    neuron2_id = network.add_neuron(LIFNeuron())
+    neuron3_id = network.add_neuron(LIFNeuron())
+
+    #  Deliberate spaghetti
+
+    network.connect(neuron2_id, Synapse(weight=10, synaptic_delay=20), neuron1_id)
+    network.connect(neuron1_id, Synapse(weight=10), neuron3_id)
+    network.connect(None, Synapse(weight=10), neuron2_id)
 
     for t in clock.start():
         try:
-            output = network.step(spikes[t])
 
-            current_values_1.append(neuron1.current)
-            current_values_2.append(neuron2.current)
+            output = network.step(spikes[t])  # The network must receive the input each timestep.
+
+            current_values.append(network.get_currents())
+            #threshold_values.append(network.get_thresholds())
 
             if output:
                 print(t)
 
-              # The network must receive the input each timestep.
-              # The network must receive the input each timestep.
-
             '''
-            neuron2.step(synapse2.step(neuron1.step(synapse1.step(spikes[t]))))
+            output = neuron3.step(synapse3.step(neuron2.step(synapse2.step(neuron1.step(synapse1.step(spikes[t]))))))
 
             current_values_1.append(neuron1.current)
-            threshold_values_1.append(neuron1.threshold)
             current_values_2.append(neuron2.current)
-            threshold_values_2.append(neuron2.threshold)
+            current_values_3.append(neuron3.current)
+
+            if output:
+                print(t)
+            
             '''
 
-        except:
+
+        except Exception as e:
+            #print(e)
+            for i, neuron in network.neurons.items():
+                print(neuron)
+                neuron_i_currents = [step[i] for step in current_values]
+                #neuron_i_thresholds = [step[i] for step in threshold_values]
+                value_visualization(neuron_i_currents)
+                #value_visualization(neuron_i_thresholds)
+                
+            '''
             value_visualization(current_values_1)
-            #value_visualization(threshold_values_1)
             value_visualization(current_values_2)
-            #value_visualization(threshold_values_2)
+            value_visualization(current_values_3)
+            '''
+
             clock.stop()
 
 
