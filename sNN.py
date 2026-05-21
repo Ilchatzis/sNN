@@ -80,7 +80,6 @@ class LIFNeuron:
 
     def fire(self):
 
-        #print(f"SPIKE, {self.current}, {self.threshold}")
         self.current = self.reset_current  # ONLY the membrane current
         self.hard_refractory_counter = self.hard_refractory_value  # ms refractory period
         self.threshold += self.threshold_jump
@@ -139,14 +138,14 @@ class Network:
 
         self.layers_list = []
 
-        self.neurons = {}
-        self.synapses = {}
-
         self.connections = []
 
-        self.output = None
-
+        self.neurons = {}
         self.neuron_states = {}
+        self.pre_neurons_id = []
+        self.last_neurons_id = []
+
+        self.network_outputs = {}
 
     def add_neuron(self, neuron):
 
@@ -161,6 +160,15 @@ class Network:
     def connect(self, pre_neuron_id, synapse, post_neuron_id):
 
         self.connections.append([pre_neuron_id, synapse, post_neuron_id])
+        self.pre_neurons_id.append(pre_neuron_id)
+
+        #  Initialize output neurons
+
+        self.last_neurons_id = []
+
+        for pre_id, synapse, post_id in self.connections:
+            if post_id not in self.pre_neurons_id:
+                self.last_neurons_id.append(post_id)  # Find last neurons
 
     def get_currents(self):
         return [neuron.current for neuron in self.neurons.values()]
@@ -172,41 +180,33 @@ class Network:
 
         #  Initialize accumulated neuron inputs
 
-        neuron_inputs = {neuron_id: 0.0 for neuron_id in self.neurons}
-        neuron_outputs = {}
-
-        pre_neurons_id = []
-        last_neuron_id = None
+        post_neuron_accumulated_inputs = {neuron_id: 0.0 for neuron_id in self.neurons}
+        neuron_binary_outputs = {}
 
         #  Compute all synaptic currents
 
         for pre_id, synapse, post_id in self.connections:
 
-            pre_neurons_id.append(pre_id)
-
             if pre_id is None:
-                pre_spike = binary_input
+                pre_input = binary_input  # Neuron is input layer.
             else:
-                pre_spike = self.neuron_states[pre_id]
+                pre_input = self.neuron_states[pre_id]
 
-            neuron_inputs[post_id] += synapse.step(pre_spike)  # Accumulate neuron-specific inputs.
-
-            if post_id not in pre_neurons_id:
-                last_neuron_id = post_id  # Find last neuron
+            post_neuron_accumulated_inputs[post_id] += synapse.step(pre_input)  # Accumulate neuron-specific inputs.
 
         #  Update all neurons simultaneously
 
         for neuron_id, neuron in self.neurons.items():
 
-            spike = neuron.step(neuron_inputs[neuron_id])
-            neuron_outputs[neuron_id] = spike
+            neuron_output = neuron.step(post_neuron_accumulated_inputs[neuron_id])
+            neuron_binary_outputs[neuron_id] = neuron_output
 
-            if neuron_id == last_neuron_id:
-                self.output = spike
+            if neuron_id in self.last_neurons_id:
+                self.network_outputs[neuron_id] = neuron_output
 
-        self.neuron_states = neuron_outputs
+        self.neuron_states = neuron_binary_outputs  # Set new network state.
 
-        return self.output  # The output of the step is the output of the network.
+        return self.network_outputs  # The output of the step is the output of the network at that timestep.
 
     def fc_populate(self, layers_list):
         self.layers_list = layers_list
@@ -275,10 +275,16 @@ if __name__ == "__main__":
             current_values.append(network.get_currents())
             #threshold_values.append(network.get_thresholds())
 
-            if output:
+            if list(output.values()).__contains__(1):
+                print(output)
+                #print(output.values())
+                #print(list(output.values()))
                 print(t)
+                #print()
+
 
             '''
+            
             output = neuron3.step(synapse3.step(neuron2.step(synapse2.step(neuron1.step(synapse1.step(spikes[t]))))))
 
             current_values_1.append(neuron1.current)
@@ -289,7 +295,6 @@ if __name__ == "__main__":
                 print(t)
             
             '''
-
 
         except Exception as e:
             #print(e)
