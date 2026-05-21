@@ -143,7 +143,7 @@ class Network:
         self.neurons = {}
         self.neuron_states = {}
         self.pre_neurons_id = []
-        self.last_neurons_id = []
+        self.last_neurons_id = set()
 
         self.network_outputs = {}
 
@@ -153,7 +153,7 @@ class Network:
 
         self.neurons[neuron_id] = neuron
 
-        self.neuron_states = {neuron_id: 0 for neuron_id in self.neurons}
+        self.neuron_states[neuron_id] = 0
 
         return neuron_id
 
@@ -164,11 +164,11 @@ class Network:
 
         #  Initialize output neurons
 
-        self.last_neurons_id = []
+        self.last_neurons_id = set()
 
         for pre_id, synapse, post_id in self.connections:
             if post_id not in self.pre_neurons_id:
-                self.last_neurons_id.append(post_id)  # Find last neurons
+                self.last_neurons_id.add(post_id)  # Find last neurons
 
     def get_currents(self):
         return [neuron.current for neuron in self.neurons.values()]
@@ -212,6 +212,8 @@ class Network:
         return neuron_binary_outputs
 
     def step(self, binary_input):
+
+        self.network_outputs = {}
 
         post_neuron_accumulated_inputs = self.compute_synaptic_currents(binary_input)
 
