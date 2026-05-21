@@ -176,12 +176,11 @@ class Network:
     def get_thresholds(self):
         return [neuron.threshold for neuron in self.neurons.values()]
 
-    def step(self, binary_input):
+    def compute_synaptic_currents(self, binary_input):
 
         #  Initialize accumulated neuron inputs
 
         post_neuron_accumulated_inputs = {neuron_id: 0.0 for neuron_id in self.neurons}
-        neuron_binary_outputs = {}
 
         #  Compute all synaptic currents
 
@@ -194,6 +193,12 @@ class Network:
 
             post_neuron_accumulated_inputs[post_id] += synapse.step(pre_input)  # Accumulate neuron-specific inputs.
 
+        return post_neuron_accumulated_inputs
+
+    def update_all_neurons(self, post_neuron_accumulated_inputs):
+
+        neuron_binary_outputs = {}
+
         #  Update all neurons simultaneously
 
         for neuron_id, neuron in self.neurons.items():
@@ -203,6 +208,14 @@ class Network:
 
             if neuron_id in self.last_neurons_id:
                 self.network_outputs[neuron_id] = neuron_output
+
+        return neuron_binary_outputs
+
+    def step(self, binary_input):
+
+        post_neuron_accumulated_inputs = self.compute_synaptic_currents(binary_input)
+
+        neuron_binary_outputs = self.update_all_neurons(post_neuron_accumulated_inputs)
 
         self.neuron_states = neuron_binary_outputs  # Set new network state.
 
