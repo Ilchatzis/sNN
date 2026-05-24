@@ -145,7 +145,20 @@ class Network:
         self.pre_neurons_id = []
         self.last_neurons_id = set()
 
+        self.input_channels = []
+        self.input_channel_indices = {}
+
         self.network_outputs = {}
+
+    def add_input_channel(self):
+
+        input_channel_id = f"I{len(self.input_channels)}"
+
+        self.input_channels.append(input_channel_id)
+
+        self.input_channel_indices[input_channel_id] = len(self.input_channels) - 1
+
+        return input_channel_id
 
     def add_neuron(self, neuron):
 
@@ -186,8 +199,8 @@ class Network:
 
         for pre_id, synapse, post_id in self.connections:
 
-            if pre_id is None:
-                pre_input = binary_input  # Neuron is input layer.
+            if pre_id in self.input_channels:
+                pre_input = binary_input[self.input_channel_indices[pre_id]]  # Neuron is input layer.
             else:
                 pre_input = self.neuron_states[pre_id]
 
@@ -213,6 +226,8 @@ class Network:
 
     def step(self, binary_input):
 
+        self.input_dimension_check(binary_input)
+
         self.network_outputs = {}
 
         post_neuron_accumulated_inputs = self.compute_synaptic_currents(binary_input)
@@ -222,6 +237,14 @@ class Network:
         self.neuron_states = neuron_binary_outputs  # Set new network state.
 
         return self.network_outputs  # The output of the step is the output of the network at that timestep.
+
+    def input_dimension_check(self, binary_input):
+
+        if len(binary_input) != len(self.input_channels):
+            raise ValueError(
+                f"Expected {len(self.input_channels)} input channels, "
+                f"but received {len(binary_input)}."
+            )
 
     def fc_populate(self, layers_list):
         self.layers_list = layers_list
@@ -248,9 +271,11 @@ if __name__ == "__main__":
     # Sample Spike train
     spike_times = [20, 21, 22, 23, 24, 30, 50]
     T = 100  # Assume T timesteps for testing.
-    spikes = np.zeros(T)
+    spikes = [0] * T
+    spikes2 = [0] * T
     for ts in spike_times:
         spikes[ts] = 1
+        spikes2[ts] = 1
 
     current_values = []
     threshold_values = []
@@ -276,16 +301,20 @@ if __name__ == "__main__":
     neuron2_id = network.add_neuron(LIFNeuron())
     neuron3_id = network.add_neuron(LIFNeuron())
 
+    input1_channel = network.add_input_channel()
+    input2_channel = network.add_input_channel()
+
     #  Deliberate spaghetti
 
-    network.connect(neuron2_id, Synapse(weight=10, synaptic_delay=20), neuron1_id)
+    network.connect(neuron2_id, Synapse(weight=10), neuron3_id)
     network.connect(neuron1_id, Synapse(weight=10), neuron3_id)
-    network.connect(None, Synapse(weight=10), neuron2_id)
+    network.connect(input1_channel, Synapse(weight=10), neuron1_id)
+    network.connect(input1_channel, Synapse(weight=10, synaptic_delay=10), neuron2_id)
 
     for t in clock.start():
         try:
 
-            output = network.step(spikes[t])  # The network must receive the input each timestep.
+            output = network.step([spikes[t], spikes2[t]])  # The network must receive the input each timestep.
 
             current_values.append(network.get_currents())
             #threshold_values.append(network.get_thresholds())
