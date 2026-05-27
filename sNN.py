@@ -226,7 +226,7 @@ class Network:
 
     def step(self, binary_input):
 
-        self.input_dimension_check(binary_input)
+        self.input_type_dimension_check(binary_input)
 
         self.network_outputs = {}
 
@@ -238,7 +238,12 @@ class Network:
 
         return self.network_outputs  # The output of the step is the output of the network at that timestep.
 
-    def input_dimension_check(self, binary_input):
+    def input_type_dimension_check(self, binary_input):
+
+        if not isinstance(binary_input, (list, tuple)):
+            raise TypeError(
+                "Network input must be a list or tuple."
+            )
 
         if len(binary_input) != len(self.input_channels):
             raise ValueError(
@@ -306,15 +311,17 @@ if __name__ == "__main__":
 
     #  Deliberate spaghetti
 
-    network.connect(neuron2_id, Synapse(weight=10), neuron3_id)
-    network.connect(neuron1_id, Synapse(weight=10), neuron3_id)
+    network.connect(neuron1_id, Synapse(weight=10), neuron2_id)
+    network.connect(neuron2_id, Synapse(weight=10, synaptic_delay=10), neuron3_id)
     network.connect(input1_channel, Synapse(weight=10), neuron1_id)
-    network.connect(input1_channel, Synapse(weight=10, synaptic_delay=10), neuron2_id)
+    #network.connect(input2_channel, Synapse(weight=10, synaptic_delay=10), neuron2_id)
 
     for t in clock.start():
         try:
 
-            output = network.step([spikes[t], spikes2[t]])  # The network must receive the input each timestep.
+            output = network.step([spikes[t], spikes2[t]])
+
+            # The network must receive the input each timestep. Input should be a list.
 
             current_values.append(network.get_currents())
             #threshold_values.append(network.get_thresholds())
@@ -341,7 +348,7 @@ if __name__ == "__main__":
             '''
 
         except Exception as e:
-            #print(e)
+            print(e)
             for i, neuron in network.neurons.items():
                 print(neuron)
                 neuron_i_currents = [step[i] for step in current_values]
