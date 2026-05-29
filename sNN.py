@@ -86,6 +86,16 @@ class LIFNeuron:
 
         return 1
 
+    def __str__(self):
+
+        return (
+            f"LIFNeuron("
+            f"current={self.current}, "
+            f"threshold={self.threshold}, "
+            f"membrane_tau={self.membrane_tau}"
+            f")"
+        )
+
 
 class Synapse:
 
@@ -131,6 +141,14 @@ class Synapse:
 
         return output  # We return the PSP to the neuron for integration.
 
+    def __str__(self):
+        return (
+            f"Synapse("
+            f"weight={self.weight}, "
+            f"synaptic_delay={self.synaptic_delay}"
+            f")"
+        )
+
 
 class Network:
 
@@ -143,7 +161,7 @@ class Network:
         self.neurons = {}
         self.neuron_states = {}
         self.pre_neurons_id = []
-        self.last_neurons_id = set()
+        self.output_neurons_id = set()
 
         self.input_channels = []
         self.input_channel_indices = {}
@@ -171,18 +189,17 @@ class Network:
 
         return neuron_id
 
+    def add_output_neuron(self, neuron):
+
+        neuron_id = self.add_neuron(neuron)
+        self.output_neurons_id.add(neuron_id)
+
+        return neuron_id
+
     def connect(self, pre_neuron_id, synapse, post_neuron_id):
 
         self.connections.append([pre_neuron_id, synapse, post_neuron_id])
         self.pre_neurons_id.append(pre_neuron_id)
-
-        #  Initialize output neurons
-
-        self.last_neurons_id = set()
-
-        for pre_id, synapse, post_id in self.connections:
-            if post_id not in self.pre_neurons_id:
-                self.last_neurons_id.add(post_id)  # Find last neurons
 
     def get_currents(self):
         return [neuron.current for neuron in self.neurons.values()]
@@ -220,7 +237,7 @@ class Network:
             neuron_output = neuron.step(post_neuron_accumulated_inputs[neuron_id])
             neuron_binary_outputs[neuron_id] = neuron_output
 
-            if neuron_id in self.last_neurons_id:
+            if neuron_id in self.output_neurons_id:
                 self.network_outputs[neuron_id] = neuron_output
 
         return neuron_binary_outputs
@@ -257,6 +274,110 @@ class Network:
 
     def fc_populate(self, layers_list):
         self.layers_list = layers_list
+
+    def __str__(self):
+
+        lines = []
+
+        lines.append("=== Network ===")
+
+        # Input channels
+        lines.append("\nInput Channels:")
+        for input_channel in self.input_channels:
+            lines.append(f"  {input_channel}")
+
+        # Neurons
+        lines.append("\nNeurons:")
+        for neuron_id, neuron in self.neurons.items():
+            lines.append(f"  N{neuron_id}: {neuron}")
+
+        # Depth analysis
+
+        neuron_depths = {}
+
+        current_frontier = []
+
+        # Input-connected neurons start at depth 0
+
+        for pre_id, synapse, post_id in self.connections:
+
+            if pre_id in self.input_channels:
+
+                neuron_depths[post_id] = 0
+
+                if post_id not in current_frontier:
+                    current_frontier.append(post_id)
+
+        depth = 1
+
+        # Propagate depths forward
+
+        while current_frontier:
+
+            next_frontier = []
+
+            for pre_id, synapse, post_id in self.connections:
+
+                if pre_id in current_frontier:
+
+                    if post_id not in neuron_depths:
+
+                        neuron_depths[post_id] = depth
+                        next_frontier.append(post_id)
+
+            current_frontier = next_frontier
+            depth += 1
+
+        # Group neurons by depth
+
+        depth_groups = {}
+
+        for neuron_id, neuron_depth in neuron_depths.items():
+
+            if neuron_depth not in depth_groups:
+                depth_groups[neuron_depth] = []
+
+            depth_groups[neuron_depth].append(neuron_id)
+
+        lines.append("\nDepth Structure:")
+
+        for depth in sorted(depth_groups.keys()):
+
+            neuron_names = [
+                f"N{neuron_id}"
+                for neuron_id in depth_groups[depth]
+            ]
+
+            lines.append(
+                f"  Depth {depth}: "
+                + ", ".join(neuron_names)
+            )
+
+        # Connections
+
+        lines.append("\nConnections:")
+
+        for pre_id, synapse, post_id in self.connections:
+
+            if pre_id in self.input_channels:
+                pre_name = pre_id
+            else:
+                pre_name = f"N{pre_id}"
+
+            post_name = f"N{post_id}"
+
+            lines.append(
+                f"  {pre_name} --[{synapse}]--> {post_name}"
+            )
+
+        # Output neurons
+
+        lines.append("\nOutput Neurons:")
+
+        for neuron_id in self.last_neurons_id:
+            lines.append(f"  N{neuron_id}")
+
+        return "\n".join(lines)
 
 
 def value_visualization(values):
@@ -306,19 +427,24 @@ if __name__ == "__main__":
 
     network = Network()
 
+    neuron0_id = network.add_neuron(LIFNeuron())
     neuron1_id = network.add_neuron(LIFNeuron())
-    neuron2_id = network.add_neuron(LIFNeuron())
-    neuron3_id = network.add_neuron(LIFNeuron())
+    #neuron2_id = network.add_neuron(LIFNeuron())
 
+    input0_channel = network.add_input_channel()
     input1_channel = network.add_input_channel()
-    input2_channel = network.add_input_channel()
+
+    output0 = network.add_output_neuron(LIFNeuron())
 
     #  Deliberate spaghetti
 
-    network.connect(neuron1_id, Synapse(weight=10), neuron3_id)
-    network.connect(neuron2_id, Synapse(weight=10, synaptic_delay=10), neuron3_id)
-    network.connect(input1_channel, Synapse(weight=10), neuron1_id)
-    network.connect(input2_channel, Synapse(weight=10, synaptic_delay=10), neuron2_id)
+    network.connect(neuron0_id, Synapse(weight=10), output0)
+    network.connect(neuron1_id, Synapse(weight=10, synaptic_delay=10), output0)
+    #network.connect(output0, Synapse(weight=10), neuron0_id)
+    network.connect(input0_channel, Synapse(weight=10), neuron0_id)
+    network.connect(input1_channel, Synapse(weight=10, synaptic_delay=10), neuron1_id)
+
+    #print(network)
 
     for t in clock.start():
         try:
