@@ -275,7 +275,7 @@ class Network:
     def fc_populate(self, layers_list):
         self.layers_list = layers_list
 
-    def __str__(self):  # FIX THIS AND CONTINUE HERE.
+    def __str__(self):  # FIX THIS AND CONTINUE HEREE.
 
         lines = []
 
