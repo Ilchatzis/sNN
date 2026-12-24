@@ -1,3 +1,6 @@
+# Copyright 2026 Ilias Chatzis
+# SPDX-License-Identifier: Apache-2.0
+
 import time
 import math
 import numpy as np
